@@ -1,0 +1,5 @@
+id,customer,channel,team,next,state
+M01,River,whatsapp,warehouse,staff,open
+M02,Jules,web,support,customer,open
+M03,River,email,support,none,closed
+M04,Jules,phone,repairs,staff,reopened

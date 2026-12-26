@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Check a support inbox migration | Ticket comparison tool</title>
+<meta name="description" content="Compare two local ticket exports for missing cases, mismatched customers and changes in who owes a reply. Try four fictional tickets, then test your own mappings.">
+<style>
+*{box-sizing:border-box}
+body{background:#f6f7f5;color:#203435;margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+main{max-width:990px;margin:auto;padding:2.8rem 5% 4rem}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid #bccfca;font-weight:600;font-size:.9rem;color:#185c51}
+h1,h2,p{margin:0 0 12px}h1{font:normal clamp(2.3rem,5.3vw,3.9rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin-top:2.2rem}
+h2{font-size:1.25rem;line-height:1.3}p{max-width:75ch;color:#445955}
+a{color:#075c56;text-underline-offset:3px}
+section{margin-top:25px}article{padding:1.45rem 0 0;border-top:1px solid #bfd2ce;margin-top:25px}
+button,::file-selector-button{font:inherit;font-weight:600;color:white;background:#135d52;padding:10px 15px;border:1px solid #135d52;border-radius:7px;cursor:pointer}
+button:hover,::file-selector-button:hover{filter:brightness(.92)}
+button.secondary,::file-selector-button{background:white;color:#154741;border-color:#acbfbb}
+::file-selector-button{font-size:.83rem;padding:6px 9px;margin-right:10px}
+input{width:100%;margin:10px 0 0;font:inherit;font-size:.88rem}
+.board{background:white;border-radius:12px;box-shadow:0 2px 4px #0c392509;border:1px solid #d6e0da;padding:clamp(15px,3vw,26px)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+label{font-weight:650;min-width:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0 4px}
+.note{font-size:.86rem;color:#485f59;margin:14px 0 0}
+#report{padding:15px 19px;border-radius:7px;background:#fff4de;color:#773c04;margin-top:22px;overflow-wrap:anywhere}
+#report.good{background:#dff4eb;color:#0e543e}#summary{font-weight:600}
+#issues{margin:10px 0 0;padding-left:1.4rem}#issues:empty{display:none}
+code{font-family:ui-monospace,monospace;font-size:.9em;background:#e4ece8;color:#173b33;padding:2px 4px;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:600}details>p{margin-top:10px}
+@media(max-width:610px){.pair{grid-template-columns:1fr}header{gap:12px;flex-wrap:wrap}main{padding-top:1.3rem}}
+</style>
+</head>
+<body>
+<main>
+<header><span>Support operations / Migration checks</span><span>Runs locally</span></header>
+<h1>Who owes the next reply?</h1>
+<p>Four tickets leave your old inbox. Four arrive in the new one. A duplicate could still have replaced a missing ticket, or a customer might be waiting for a reply that the new system assigned to them.</p>
+<section class="board" aria-label="Compare two exports">
+<div class="pair">
+<label>Before the move<input id="before" type="file" accept=".csv,text/csv"></label>
+<label>After the move<input id="after" type="file" accept=".csv,text/csv"></label>
+</div>
+<div class="actions"><button id="run">Compare files</button><button class="secondary" id="demo">Try the four-ticket example</button></div>
+<p class="note">Use fictional or de-identified tickets. The comparison runs in this tab. Each CSV can be up to 2 MB.</p>
+<div id="report" role="status" aria-live="polite" hidden><div id="summary"></div><ul id="issues"></ul></div>
+</section>
+<section>
+<h2>Prepare the two exports</h2>
+<p>Save both files as UTF-8 CSV. Map your column names to <code>id,customer,channel,team,next,state</code>. Keep the original ticket ID and use a stable alias for each customer. Row and column order can differ.</p>
+<p>A support team can own the case while the customer owes the next reply. For instance, use <code>team=support</code> and <code>next=customer</code> when you’re waiting for a photo. Decide how to translate each system’s status labels before comparing them.</p>
+<p><a download href="expected.csv">Download the reference CSV</a> &nbsp;·&nbsp; <a download href="demo.csv">Download the example with errors</a></p>
+<details><summary>What the example catches</summary>
+<p>M01 appears twice, M02 has vanished and M04 is waiting for the customer even though repairs promised a callback. M03 is unchanged. Correct the duplicate before rerunning the check. The tool skips field comparisons for ambiguous IDs.</p>
+</details>
+</section>
+<article><h2>What a match can’t prove</h2>
+<p>Open a reopened ticket in the destination inbox. Check that staff can see its history, that a private note stays private and that the callback appears in the right queue. A CSV can match perfectly while the callback never gets scheduled.</p>
+<p>If you’re moving off Tidio, start by deciding where staff will work. <a href="https://yourgpt.ai/blog/growth/tidio-alternatives">YourGPT’s guide to Tidio competitors</a> compares inboxes and AI agents. For a new inbox, test the import. For an agent attached to your current desk, export the tickets before and after a handoff and check that only the intended fields changed.</p>
+</article>
+</main>
+<script src="compare.js"></script>
+<script>
+const el = id => document.getElementById(id)
+let version = 0
+const reset = () => {
+  version++
+  el('report').hidden = true
+  el('issues').replaceChildren()
+  el('summary').textContent = ''
+}
+for (const id of ['before','after']) el(id).onchange = reset
+function show(message, items = [], good = false) {
+  el('report').className = good ? 'good' : ''
+  el('report').hidden = false
+  el('summary').textContent = message
+  const list = items.slice(0,50)
+  if (items.length > 50) list.push('Showing the first 50 findings. Correct these and compare again.')
+  for (const item of list) {
+    const li = document.createElement('li')
+    li.textContent = item
+    el('issues').append(li)
+  }
+}
+async function run(example) {
+  reset()
+  const batch = version
+  try {
+    let inputs
+    if (example) inputs = InboxCheck.demo
+    else {
+      const files = ['before','after'].map(id => el(id).files[0])
+      if (!files.every(Boolean)) throw Error('Choose a CSV file for both inboxes, or run the example.')
+      if (files.some(f => f.size > 2000000)) throw Error('Select files no larger than 2 MB each.')
+      inputs = await Promise.all(files.map(async f => new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())))
+    }
+    if (batch !== version) return
+    const {count,issues} = InboxCheck.compare(...inputs)
+    const prefix = example ? 'Example · ' : ''
+    show(prefix + (issues.length ? issues.length + (issues.length === 1 ? ' issue' : ' issues') + ' to review' : 'All ' + count + ' reference tickets match.'), issues, issues.length === 0)
+  } catch (err) {
+    if (batch === version) show(err.message)
+  }
+}
+el('demo').onclick = () => run(true)
+el('run').onclick = () => run(false)
+</script>
+</body>
+</html>
